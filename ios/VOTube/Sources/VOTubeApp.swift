@@ -9,18 +9,15 @@ import AVFoundation
 
     var body: some Scene {
         WindowGroup {
-            ZStack(alignment: .bottomTrailing) {
-                Player(web: browser.web)
+            ZStack(alignment: .bottom) {
+                ShellView(browser: browser) { settings = true }.ignoresSafeArea()
                 if let message = browser.banner {
                     Text(message).font(.callout).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
-                        .frame(maxWidth: .infinity).padding(.bottom, 76)
+                        .padding(.horizontal).padding(.bottom, 76).allowsHitTesting(false)
                 }
-                Button { settings = true } label: {
-                    Label("VOT", systemImage: "waveform").font(.headline)
-                        .padding(.horizontal, 18).frame(height: 48)
-                        .background(.ultraThickMaterial, in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.18)))
-                }.accessibilityLabel("Настройки VOT").tint(.white).shadow(radius: 8).padding()
+                #if targetEnvironment(simulator)
+                if ProcessInfo.processInfo.arguments.contains("--open") { TestProbe(browser: browser) }
+                #endif
             }
             .background(Color.black.ignoresSafeArea())
             .preferredColorScheme(.dark)
@@ -32,19 +29,38 @@ import AVFoundation
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
             }
             .onChange(of: phase) { _, state in
-                if state == .background && !browser.setting("votube_background", true).wrappedValue {
-                    browser.web.pauseAllMediaPlayback(completionHandler: nil)
-                }
+                if state == .background { browser.enteredBackground() }
             }
         }
     }
 }
 
-private struct Player: UIViewRepresentable {
-    let web: WKWebView
-    func makeUIView(context: Context) -> WKWebView { web }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+#if targetEnvironment(simulator)
+/// Lets the UI tests read what the player is doing.
+private struct TestProbe: View {
+    let browser: Browser
+    @State private var status = "loading"
+    var body: some View {
+        Text(status).font(.system(size: 5)).opacity(0.02).allowsHitTesting(false).accessibilityIdentifier("probe")
+            .task {
+                while !Task.isCancelled {
+                    let page = try? await browser.player.web.evaluateJavaScript("""
+                        (() => { const v = document.querySelector('#movie_player video');
+                          const root = document.querySelector('#player-container-id vot-shadow-host')?.shadowRoot;
+                          return [v ? (v.paused ? 'paused' : 'playing') : 'novideo', v ? v.currentTime.toFixed(1) : 0,
+                            v?.muted ? 'muted' : 'sound', 'vot=' + !!root, 'pip=' + !!document.querySelector('.ytt-pip'),
+                            'down=' + !!document.querySelector('.ytt-down'), 'w=' + innerWidth, 'h=' + innerHeight,
+                            'translate=' + (root?.querySelector('.vot-segmented-button')?.dataset.status || '-'),
+                            location.pathname + location.search,
+                            (document.querySelector('ytm-player-error-message-renderer, .ytp-error')?.textContent || '').trim().slice(0, 90)].join(' ') })()
+                        """)
+                    status = "\(browser.shell?.state.rawValue ?? "none") \(page as? String ?? "-") feed=\(browser.browse.web.url?.path ?? "")"
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                }
+            }
+    }
 }
+#endif
 
 private struct SettingsView: View {
     @ObservedObject var browser: Browser
@@ -59,12 +75,12 @@ private struct SettingsView: View {
             Form {
                 Section {
                     HStack {
-                        Button { browser.web.goBack(); dismiss() } label: { Label("Назад",systemImage:"chevron.left") }
-                            .disabled(!browser.web.canGoBack)
+                        Button { browser.browse.web.goBack(); dismiss() } label: { Label("Назад",systemImage:"chevron.left") }
+                            .disabled(!browser.browse.web.canGoBack)
                         Spacer()
                         Button { browser.home(); dismiss() } label: { Label("Главная",systemImage:"house") }
                         Spacer()
-                        Button { browser.web.reload(); dismiss() } label: { Label("Обновить",systemImage:"arrow.clockwise") }
+                        Button { (browser.shell?.state == .expanded ? browser.player : browser.browse).web.reload(); dismiss() } label: { Label("Обновить",systemImage:"arrow.clockwise") }
                     }.buttonStyle(.borderless).labelStyle(.iconOnly).font(.title3).padding(.vertical, 6)
                 }
                 Section {
@@ -96,7 +112,7 @@ private struct SettingsView: View {
                 }
                 Section {
                     Toggle("Разрешить фоновый звук", isOn: browser.setting("votube_background", true))
-                } footer: { Text("Воспроизведение в фоне и в отдельном окне зависит от YouTube и iPadOS.") }
+                } footer: { Text("Воспроизведение в фоне и в отдельном окне зависит от YouTube и iOS. Чтобы смотреть поверх других приложений, нажмите значок картинки в картинке в верхнем ряду плеера.") }
                 Section {
                     if let update = browser.update {
                         Label("Доступна версия \(update)", systemImage: "arrow.down.circle.fill").foregroundStyle(.tint)
@@ -105,9 +121,9 @@ private struct SettingsView: View {
                         UIPasteboard.general.string = Browser.source
                         copied = true
                     }
-                    Link("Открыть последний релиз", destination: URL(string: "https://github.com/Kanoel7/votube-android/releases/latest")!)
+                    Link("Открыть последний релиз", destination: Browser.releases)
                 } header: { Text("Обновления") }
-                  footer: { Text("Добавьте источник в SideStore или AltStore Classic. Установкой обновлений и подписью управляет выбранное приложение.\nVOT 1.12.10 · ilyhalight · MIT") }
+                  footer: { Text("Добавьте источник в SideStore или AltStore Classic. Установкой обновлений и подписью управляет выбранное приложение.\nНа основе VOTube (Kanoel7, MIT) · VOT 1.12.10 (ilyhalight, MIT)") }
             }
             .navigationTitle("VOTube " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
             .toolbar { Button("Готово") { dismiss() } }

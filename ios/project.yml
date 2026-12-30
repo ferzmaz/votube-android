@@ -16,6 +16,10 @@ targets:
       - path: VOTube/Assets.xcassets
       - path: VOTube/Resources/vot_ios_bridge.js
         buildPhase: resources
+      - path: VOTube/Resources/ios_shell.js
+        buildPhase: resources
+      - path: ../app/src/main/assets/app_shell.js
+        buildPhase: resources
       - path: ../app/src/main/assets/vot-min.user.js
         buildPhase: resources
       - path: ../app/src/main/assets/votube_extensions.js
@@ -24,13 +28,12 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.votube.ios
         PRODUCT_NAME: VOTube
-        MARKETING_VERSION: "1.2.0"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         INFOPLIST_FILE: VOTube/Info.plist
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -38,3 +41,34 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         DEVELOPMENT_TEAM: ""
+      configs:
+        # Own id for the released app; the simulator check in ipad.yml launches com.votube.ios.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.votube.ios
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: com.youtubetranslator.ios
+
+  VOTubeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests
+    dependencies:
+      - target: VOTube
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.votube.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VOTube
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
+
+schemes:
+  VOTube:
+    build:
+      targets:
+        VOTube: all
+        VOTubeUITests: [test]
+    test:
+      targets: [VOTubeUITests]

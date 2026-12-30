@@ -1,0 +1,98 @@
+import XCTest
+
+final class PlayerTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() { continueAfterFailure = true }
+
+    private var status: String { app.staticTexts["probe"].exists ? app.staticTexts["probe"].label : "no probe" }
+
+    private func shot(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+        print("STATUS \(name): \(status)")
+    }
+
+    @discardableResult private func wait(_ seconds: Double, for text: String...) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            let now = status
+            if text.allSatisfy(now.contains) { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
+    private func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+    }
+
+    private func seconds() -> Double {
+        let parts = status.split(separator: " ")
+        return parts.count > 2 ? Double(parts[2]) ?? -1 : -1
+    }
+
+    func testFeed() {
+        app.launch()
+        Thread.sleep(forTimeInterval: 15)
+        shot("feed")
+        app.buttons["Настройки VOT"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("settings")
+        XCTAssertTrue(app.buttons["Готово"].exists)
+    }
+
+    func testPlayer() {
+        app.launchArguments = ["--open", "https://m.youtube.com/watch?v=8jPQjjsBbIc"]
+        app.launch()
+        XCTAssertTrue(wait(60, for: "expanded playing"), status)
+        Thread.sleep(forTimeInterval: 6)
+        shot("player")
+        let width = app.frame.width
+        let top = app.windows.firstMatch.frame.height > 800 ? 62.0 : 20.0
+        point(width / 2, top + 90).tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("controls")
+
+        point(width / 2, top + 60).press(forDuration: 0.05, thenDragTo: point(width / 2, top + 520), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(wait(5, for: "mini"), status)
+        Thread.sleep(forTimeInterval: 1)
+        shot("mini")
+        let mini = app.otherElements["miniPlayer"]
+        if mini.exists {
+            mini.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: point(130, 330), withVelocity: .default, thenHoldForDuration: 0.2)
+            Thread.sleep(forTimeInterval: 1)
+            shot("mini-moved")
+            mini.pinch(withScale: 1.6, velocity: 2)
+            Thread.sleep(forTimeInterval: 1)
+            shot("mini-resized")
+            mini.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            XCTAssertTrue(wait(5, for: "expanded"), status)
+        }
+
+        let before = seconds()
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 10)
+        shot("background")
+        app.activate()
+        Thread.sleep(forTimeInterval: 1)
+        print("STATUS background sound: \(before) -> \(seconds())")
+        shot("returned")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        Thread.sleep(forTimeInterval: 3)
+        shot("landscape")
+        XCUIDevice.shared.orientation = .portrait
+        Thread.sleep(forTimeInterval: 3)
+        shot("portrait-again")
+
+        point(width / 2, top + 100).tap()
+        Thread.sleep(forTimeInterval: 0.7)
+        point(74, top + 27).tap()
+        wait(20, for: "translate=success")
+        shot("translated")
+    }
+}
