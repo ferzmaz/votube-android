@@ -51,6 +51,34 @@ import XCTest
         XCTAssertTrue(app.buttons["Готово"].exists)
     }
 
+    func testPlayback() {
+        app.launchArguments = ["--open", "https://m.youtube.com/sample"]
+        app.launch()
+        XCTAssertTrue(wait(60, for: "expanded playing"), status)
+        shot("sample")
+        let before = seconds()
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 10)
+        app.activate()
+        wait(5, for: "expanded")
+        let after = seconds()
+        report("background sound: \(before) -> \(after)")
+        XCTAssertGreaterThan(after - before, 8, "Sound stopped in the background")
+        shot("sample-returned")
+
+        point(app.frame.width / 2, 130).press(forDuration: 0.05, thenDragTo: point(app.frame.width / 2, 580), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(wait(5, for: "mini playing"), status)
+        Thread.sleep(forTimeInterval: 1)
+        shot("sample-mini")
+        app.buttons["Пауза"].tap()
+        XCTAssertTrue(wait(5, for: "mini paused"), status)
+        app.buttons["Воспроизвести"].tap()
+        XCTAssertTrue(wait(5, for: "mini playing"), status)
+        app.buttons["Закрыть"].tap()
+        XCTAssertTrue(wait(5, for: "hidden"), status)
+        shot("sample-closed")
+    }
+
     func testPlayer() {
         app.launchArguments = ["--open", "https://m.youtube.com/watch?v=8jPQjjsBbIc"]
         app.launch()

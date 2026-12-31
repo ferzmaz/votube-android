@@ -160,7 +160,7 @@ enum PageRole: String { case browse, player }
             return
         }
         if let index = arguments.firstIndex(of: "--open"), index + 1 < arguments.count, let url = URL(string: arguments[index + 1]) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.open(url) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { url.path == "/sample" ? self.openSample() : self.open(url) }
         }
         #endif
         home()
@@ -199,7 +199,7 @@ enum PageRole: String { case browse, player }
         videoId = id
         position = 0
         pauseOnFirstPlay = false
-        player.playing = false
+        playback(player, false)
         shell?.swipeBlocked = false
         shell?.setProgress(0)
         shell?.setStripColor(nil)
@@ -207,6 +207,22 @@ enum PageRole: String { case browse, player }
         player.load(url)
         shell?.expand()
     }
+
+    #if targetEnvironment(simulator)
+    /// YouTube refuses to play for build servers, so the tests check playback on a page with the same structure.
+    private func openSample() {
+        videoId = "sample"
+        player.web.loadHTMLString("""
+            <html><head><meta name="viewport" content="width=device-width"></head>
+            <body style="margin:0;background:#111;color:#fff"><div id="player-container-id"><div id="movie_player">
+            <video playsinline autoplay loop style="width:100%;display:block" src="https://media.w3.org/2010/05/sintel/trailer.mp4"></video>
+            </div></div><h2>Sample</h2><script>
+            document.addEventListener('visibilitychange', () => { if (document.hidden) document.querySelector('video').pause(); });
+            </script></body></html>
+            """, baseURL: YouTubeLinks.watch("sample"))
+        shell?.expand()
+    }
+    #endif
 
     func closePlayer() {
         videoId = nil
@@ -234,6 +250,7 @@ enum PageRole: String { case browse, player }
         } else if let current = videoId, YouTubeLinks.isYouTube(url.host) {
             // The watch page moved on by itself: show that page in the feed and keep the video as a mini window.
             let seconds = Int(position), wasPlaying = player.playing
+            playback(player, false)
             shell?.showPoster(current)
             player.load(YouTubeLinks.watch(current, at: seconds))
             pauseOnFirstPlay = !wasPlaying
@@ -254,7 +271,7 @@ enum PageRole: String { case browse, player }
 
     /// iOS drops the page when memory runs low. The same video reopens at the same second.
     func pageCrashed(_ page: Page) {
-        page.playing = false
+        playback(page, false)
         if page === browse {
             if page.web.url == nil { home() } else { page.web.reload() }
             return

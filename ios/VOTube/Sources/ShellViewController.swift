@@ -158,6 +158,7 @@ final class ShellViewController: UIViewController, UIGestureRecognizerDelegate {
         pill.sizeToFit()
         pill.frame = CGRect(x: content.maxX - pill.bounds.width - 12, y: content.maxY - 108, width: pill.bounds.width, height: 44)
         pillHome = nil
+        updatePill()
         apply(state == .mini ? 1 : 0)
         avoidPill()
     }
@@ -238,8 +239,12 @@ final class ShellViewController: UIViewController, UIGestureRecognizerDelegate {
         avoidPill()
     }
 
+    /// In landscape the video fills the screen, so nothing may cover it.
+    private func updatePill() { pill.isHidden = state == .expanded && content.width > content.height }
+
     private func set(_ new: State) {
         state = new
+        updatePill()
         browser.player.run("window.__yttShell && __yttShell.setMini(\(new == .mini))")
     }
 
