@@ -1,9 +1,7 @@
 import XCTest
 
-final class PlayerTests: XCTestCase {
-    private let app = XCUIApplication()
-
-    override func setUp() { continueAfterFailure = true }
+@MainActor final class PlayerTests: XCTestCase {
+    private lazy var app = XCUIApplication()
 
     private var status: String { app.staticTexts["probe"].exists ? app.staticTexts["probe"].label : "no probe" }
 
@@ -12,14 +10,23 @@ final class PlayerTests: XCTestCase {
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
-        print("STATUS \(name): \(status)")
+        report("\(name): \(status)")
+    }
+
+    /// The console of the test runner is not always part of the log, so the text is attached too.
+    private func report(_ text: String) {
+        print("STATUS \(text)")
+        let note = XCTAttachment(string: text)
+        note.name = "status"
+        note.lifetime = .keepAlways
+        add(note)
     }
 
     @discardableResult private func wait(_ seconds: Double, for text: String...) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             let now = status
-            if text.allSatisfy(now.contains) { return true }
+            if text.allSatisfy({ now.contains($0) }) { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
         return false
@@ -79,7 +86,7 @@ final class PlayerTests: XCTestCase {
         shot("background")
         app.activate()
         Thread.sleep(forTimeInterval: 1)
-        print("STATUS background sound: \(before) -> \(seconds())")
+        report("background sound: \(before) -> \(seconds())")
         shot("returned")
 
         XCUIDevice.shared.orientation = .landscapeLeft

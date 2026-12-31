@@ -296,8 +296,8 @@ final class ShellViewController: UIViewController, UIGestureRecognizerDelegate {
         let bounds = miniBounds
         let ratio = video.height / video.width
         let width = bounds.width * CGFloat(saved?[2] ?? Double(MiniPlayerGeometry.defaultWidth))
-        let start = saved.map { CGPoint(x: bounds.minX + bounds.width * CGFloat($0[0]), y: bounds.minY + bounds.height * CGFloat($0[1])) }
-            ?? CGPoint(x: bounds.maxX - width, y: bounds.maxY - 56 - width * ratio)
+        var start = CGPoint(x: bounds.maxX - width, y: bounds.maxY - 56 - width * ratio)
+        if let saved { start = CGPoint(x: bounds.minX + bounds.width * CGFloat(saved[0]), y: bounds.minY + bounds.height * CGFloat(saved[1])) }
         mini = MiniPlayerGeometry.constrain(CGRect(origin: start, size: CGSize(width: width, height: width * ratio)),
                                             in: bounds, heightPerWidth: ratio)
     }

@@ -94,7 +94,6 @@ enum PageRole: String { case browse, player }
                 try? Data("ok".utf8).write(to: url.appendingPathComponent("smoke"))
             }
         }
-    }
         #endif
     }
 
