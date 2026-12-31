@@ -42,13 +42,35 @@ import XCTest
     }
 
     func testFeed() {
+        app.launchArguments = ["--probe"]
         app.launch()
         Thread.sleep(forTimeInterval: 15)
         shot("feed")
         app.buttons["Настройки VOT"].tap()
+        XCTAssertTrue(app.buttons["Готово"].waitForExistence(timeout: 8), status)
         Thread.sleep(forTimeInterval: 1.5)
         shot("settings")
-        XCTAssertTrue(app.buttons["Готово"].exists)
+    }
+
+    func testSettingsButton() {
+        var opened = 0
+        app.launchArguments = ["--probe"]
+        for launch in 1...4 {
+            app.launch()
+            Thread.sleep(forTimeInterval: 5)
+            for tap in 1...3 {
+                app.buttons["Настройки VOT"].tap()
+                if app.buttons["Готово"].waitForExistence(timeout: 8) {
+                    opened += 1
+                    app.buttons["Готово"].tap()
+                    Thread.sleep(forTimeInterval: 1.5)
+                } else {
+                    shot("settings-missing-\(launch)-\(tap)")
+                }
+            }
+        }
+        report("settings opened \(opened) of 12")
+        XCTAssertEqual(opened, 12)
     }
 
     func testPlayback() {

@@ -39,6 +39,10 @@ final class ShellViewController: UIViewController, UIGestureRecognizerDelegate {
     private var progressValue: CGFloat = 0
     private var pillHome: CGPoint?
     private var posterVideo: String?
+    #if targetEnvironment(simulator)
+    /// What the settings button received, for the UI tests.
+    private(set) var pillEvents = ""
+    #endif
 
     init(browser: Browser, openSettings: @escaping () -> Void) {
         self.browser = browser
@@ -134,6 +138,11 @@ final class ShellViewController: UIViewController, UIGestureRecognizerDelegate {
         pill.accessibilityLabel = "Настройки VOT"
         pill.addTarget(self, action: #selector(onPill), for: .touchUpInside)
         pill.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(onPillDrag)))
+        #if targetEnvironment(simulator)
+        for (event, mark) in [(UIControl.Event.touchDown, "d"), (.touchUpInside, "u"), (.touchUpOutside, "o"), (.touchCancel, "c")] {
+            pill.addAction(UIAction { [weak self] _ in self?.pillEvents += mark }, for: event)
+        }
+        #endif
         view.addSubview(pill)
     }
 

@@ -16,7 +16,7 @@ import AVFoundation
                         .padding(.horizontal).padding(.bottom, 76).allowsHitTesting(false)
                 }
                 #if targetEnvironment(simulator)
-                if ProcessInfo.processInfo.arguments.contains("--open") { TestProbe(browser: browser) }
+                if !Set(ProcessInfo.processInfo.arguments).isDisjoint(with: ["--open", "--probe"]) { TestProbe(browser: browser, sheet: $settings) }
                 #endif
             }
             .background(Color.black.ignoresSafeArea())
@@ -39,6 +39,7 @@ import AVFoundation
 /// Lets the UI tests read what the player is doing.
 private struct TestProbe: View {
     let browser: Browser
+    let sheet: Binding<Bool>
     @State private var status = "loading"
     var body: some View {
         Text(status).font(.system(size: 5)).opacity(0.02).allowsHitTesting(false).accessibilityIdentifier("probe")
@@ -54,7 +55,7 @@ private struct TestProbe: View {
                             location.pathname + location.search,
                             (document.querySelector('ytm-player-error-message-renderer, .ytp-error')?.textContent || '').trim().slice(0, 90)].join(' ') })()
                         """)
-                    status = "\(browser.shell?.state.rawValue ?? "none") \(page as? String ?? "-") feed=\(browser.browse.web.url?.path ?? "")"
+                    status = "\(browser.shell?.state.rawValue ?? "none") \(page as? String ?? "-") feed=\(browser.browse.web.url?.path ?? "") button=\(browser.shell?.pillEvents ?? "") sheet=\(sheet.wrappedValue)"
                     try? await Task.sleep(nanoseconds: 400_000_000)
                 }
             }
